@@ -7,7 +7,13 @@ const promptBanner = document.getElementById("prompt-banner");
 const completeOverlay = document.getElementById("complete-overlay");
 const overlayTitle = document.getElementById("overlay-title");
 const overlayMessage = document.getElementById("overlay-message");
+const overlayStats = document.getElementById("overlay-stats");
+const scoreReadout = document.getElementById("score-readout");
+const timeReadout = document.getElementById("time-readout");
 const restartBtn = document.getElementById("restart-btn");
+const nextLevelBtn = document.getElementById("next-level-btn");
+
+let levelStartTime = performance.now();
 
 const keys = new Set();
 window.addEventListener("keydown", (e) => {
@@ -52,6 +58,13 @@ window.addEventListener("mousedown", (e) => {
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 
 restartBtn.addEventListener("click", resetLevel);
+nextLevelBtn.addEventListener("click", () => {
+  targetCraft.x = 1480;
+  hazards[0].speed = 1.45;
+  hazards[1].speed = 1.25;
+  resetLevel();
+  promptBanner.textContent = "Level 3 — Longer crossing & faster hazards!";
+});
 
 let width = 0;
 let height = 0;
@@ -197,6 +210,9 @@ function resetLevel() {
   astronaut.docked = false;
   astronaut.lost = false;
   activeAnchor = { craft: originCraft, anchor: originCraft.anchors[0] };
+  levelStartTime = performance.now();
+  overlayStats.classList.add("hidden");
+  nextLevelBtn.classList.add("hidden");
   completeOverlay.classList.add("hidden");
 }
 
@@ -211,7 +227,9 @@ function triggerLoss(reason) {
   overlayTitle.textContent = "MISSION FAILED";
   overlayTitle.style.color = "#f87171";
   overlayMessage.textContent = reason;
-  restartBtn.textContent = "Try Again";
+  overlayStats.classList.add("hidden");
+  nextLevelBtn.classList.add("hidden");
+  restartBtn.textContent = "Restart Level";
   completeOverlay.classList.remove("hidden");
 }
 
@@ -415,6 +433,8 @@ function update(dt, time) {
 
   if (dist <= targetCraft.dockRadius + 6) {
     if (impactSpeed <= 120) {
+      const elapsedSeconds = (performance.now() - levelStartTime) / 1000;
+      const score = Math.max(100, Math.round(2000 - elapsedSeconds * 35));
       astronaut.docked = true;
       astronaut.vx = 0;
       astronaut.vy = 0;
@@ -424,7 +444,11 @@ function update(dt, time) {
       overlayTitle.textContent = "LEVEL COMPLETE";
       overlayTitle.style.color = "#4ade80";
       overlayMessage.textContent = "Controlled docking at RELAY-04";
-      restartBtn.textContent = "Play Again";
+      scoreReadout.textContent = `${score}`;
+      timeReadout.textContent = `${elapsedSeconds.toFixed(1)}s`;
+      overlayStats.classList.remove("hidden");
+      nextLevelBtn.classList.remove("hidden");
+      restartBtn.textContent = "Restart Level";
       completeOverlay.classList.remove("hidden");
     } else {
       triggerLoss("Docked too fast! Slow down before entering the docking zone.");

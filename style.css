@@ -129,15 +129,36 @@ body {
 .complete-card p {
   font-size: 14px;
   color: #cbd5e1;
+  margin-bottom: 14px;
+}
+
+.overlay-stats {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  font-size: 14px;
+  color: #9ed0ff;
   margin-bottom: 18px;
 }
 
-#restart-btn {
+.overlay-stats.hidden,
+.btn-secondary.hidden {
+  display: none;
+}
+
+.overlay-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+#restart-btn,
+.btn-secondary {
   background: #22c55e;
   color: #04130a;
   border: none;
   border-radius: 8px;
-  padding: 10px 20px;
+  padding: 10px 18px;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
@@ -145,6 +166,15 @@ body {
 
 #restart-btn:hover {
   background: #4ade80;
+}
+
+.btn-secondary {
+  background: #38bdf8;
+  color: #04131c;
+}
+
+.btn-secondary:hover {
+  background: #7dd3fc;
 }
 
 kbd {
