@@ -5,6 +5,8 @@ const distanceReadout = document.getElementById("distance-readout");
 const dockStatusEl = document.getElementById("dock-status");
 const promptBanner = document.getElementById("prompt-banner");
 const completeOverlay = document.getElementById("complete-overlay");
+const overlayTitle = document.getElementById("overlay-title");
+const overlayMessage = document.getElementById("overlay-message");
 const restartBtn = document.getElementById("restart-btn");
 
 const keys = new Set();
@@ -193,8 +195,32 @@ function resetLevel() {
   astronaut.vy = 0;
   astronaut.angle = 0;
   astronaut.docked = false;
+  astronaut.lost = false;
   activeAnchor = { craft: originCraft, anchor: originCraft.anchors[0] };
   completeOverlay.classList.add("hidden");
+}
+
+function triggerLoss(reason) {
+  astronaut.lost = true;
+  astronaut.vx = 0;
+  astronaut.vy = 0;
+  activeAnchor = null;
+  dockStatusEl.textContent = "COLLISION";
+  dockStatusEl.className = "status-active";
+  promptBanner.textContent = reason;
+  overlayTitle.textContent = "MISSION FAILED";
+  overlayTitle.style.color = "#f87171";
+  overlayMessage.textContent = reason;
+  restartBtn.textContent = "Try Again";
+  completeOverlay.classList.remove("hidden");
+}
+
+function hitsCraftHull(craft) {
+  const halfW = craft.width / 2;
+  const halfH = craft.height / 2;
+  const closestX = Math.max(craft.x - halfW, Math.min(astronaut.x, craft.x + halfW));
+  const closestY = Math.max(craft.y - halfH, Math.min(astronaut.y, craft.y + halfH));
+  return Math.hypot(astronaut.x - closestX, astronaut.y - closestY) < astronaut.radius;
 }
 
 const astronaut = {
@@ -206,7 +232,13 @@ const astronaut = {
   radius: 13,
   thrusting: false,
   docked: false,
+  lost: false,
 };
+
+const hazards = [
+  { x: 520, y: 0, baseY: 0, radius: 22, amp: 55, speed: 1.2 },
+  { x: 980, y: 0, baseY: 0, radius: 24, amp: 65, speed: 1.0 },
+];
 
 const particles = [];
 
@@ -220,6 +252,11 @@ function layoutScene() {
   targetCraft.x = 1280;
   targetCraft.baseY = height * 0.44;
   targetCraft.y = targetCraft.baseY;
+
+  hazards[0].baseY = height * 0.36;
+  hazards[0].y = hazards[0].baseY;
+  hazards[1].baseY = height * 0.62;
+  hazards[1].y = hazards[1].baseY;
 
   // Place astronaut just outside the origin spacecraft's docking area
   if (!astronaut.docked && astronaut.x === 0 && astronaut.y === 0) {
@@ -252,6 +289,12 @@ function spawnThrusterParticle(x, y, dirX, dirY) {
 function update(dt, time) {
   // Move destination spacecraft along a smooth, readable vertical patrol path
   targetCraft.y = targetCraft.baseY + Math.sin(time * 0.9) * 130;
+
+  for (const h of hazards) {
+    h.y = h.baseY + Math.sin(time * h.speed) * h.amp;
+  }
+
+  if (astronaut.lost || astronaut.docked) return;
 
   const accel = 180;
   const maxSpeed = 240;
@@ -367,27 +410,56 @@ function update(dt, time) {
   // Check distance to target docking area
   const targetDock = getDockWorldPos(targetCraft);
   const dist = Math.hypot(targetDock.x - astronaut.x, targetDock.y - astronaut.y);
+  const impactSpeed = Math.hypot(astronaut.vx, astronaut.vy);
   distanceReadout.textContent = `${Math.max(0, Math.round(dist - targetCraft.dockRadius))} m`;
 
   if (dist <= targetCraft.dockRadius + 6) {
-    astronaut.docked = true;
-    astronaut.vx *= 0.85;
-    astronaut.vy *= 0.85;
-    dockStatusEl.textContent = "DOCKED";
-    dockStatusEl.className = "status-docked";
-    promptBanner.textContent = "Docking complete! Level cleared.";
-    completeOverlay.classList.remove("hidden");
-  } else {
-    astronaut.docked = false;
-    dockStatusEl.textContent = "EN ROUTE";
-    dockStatusEl.className = "status-active";
-    if (activeAnchor) {
-      promptBanner.textContent =
-        "Hold Shift to reel in • R or Right-Click to release";
+    if (impactSpeed <= 120) {
+      astronaut.docked = true;
+      astronaut.vx = 0;
+      astronaut.vy = 0;
+      dockStatusEl.textContent = "DOCKED";
+      dockStatusEl.className = "status-docked";
+      promptBanner.textContent = "Controlled docking complete!";
+      overlayTitle.textContent = "LEVEL COMPLETE";
+      overlayTitle.style.color = "#4ade80";
+      overlayMessage.textContent = "Controlled docking at RELAY-04";
+      restartBtn.textContent = "Play Again";
+      completeOverlay.classList.remove("hidden");
     } else {
-      promptBanner.textContent =
-        "Aim at a glowing anchor and Click / F to attach tether";
+      triggerLoss("Docked too fast! Slow down before entering the docking zone.");
     }
+    return;
+  }
+
+  // Check hazard collisions
+  for (const h of hazards) {
+    if (Math.hypot(astronaut.x - h.x, astronaut.y - h.y) < h.radius + astronaut.radius) {
+      triggerLoss("Hit space debris! Avoid hazards along the crossing.");
+      return;
+    }
+  }
+
+  // Check dangerous hull collisions outside docking zones
+  const originDock = getDockWorldPos(originCraft);
+  const nearOriginDock =
+    Math.hypot(astronaut.x - originDock.x, astronaut.y - originDock.y) <= originCraft.dockRadius + 10;
+  if ((!nearOriginDock && hitsCraftHull(originCraft)) || hitsCraftHull(targetCraft)) {
+    if (impactSpeed > 90) {
+      triggerLoss("Dangerous hull collision! Approach spacecraft gently.");
+      return;
+    }
+  }
+
+  astronaut.docked = false;
+  dockStatusEl.textContent = "EN ROUTE";
+  dockStatusEl.className = "status-active";
+  if (activeAnchor) {
+    promptBanner.textContent =
+      "Hold Shift to reel in • R or Right-Click to release";
+  } else {
+    promptBanner.textContent =
+      "Aim at a glowing anchor and Click / F to attach tether";
   }
 }
 
@@ -444,6 +516,28 @@ function drawTargetPath() {
   ctx.lineTo(targetCraft.x, targetCraft.baseY + 130);
   ctx.stroke();
   ctx.restore();
+}
+
+function drawHazards(time) {
+  for (const h of hazards) {
+    ctx.save();
+    ctx.translate(h.x, h.y);
+    ctx.rotate(time * 0.6);
+
+    ctx.fillStyle = "#7f1d1d";
+    ctx.strokeStyle = "#f87171";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fca5a5";
+    ctx.font = "700 10px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("HAZARD", 0, h.radius + 14);
+    ctx.restore();
+  }
 }
 
 function drawRelayBuoy() {
@@ -713,6 +807,7 @@ function loop(now) {
   ctx.translate(-camera.x, -camera.y);
   drawStartingRoute(time);
   drawTargetPath();
+  drawHazards(time);
   drawSpacecraft(originCraft, false, time);
   drawRelayBuoy();
   drawSpacecraft(targetCraft, true, time);
