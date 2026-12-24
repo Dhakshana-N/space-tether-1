@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Space Tether — Opening Scene</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="hud">
+    <div class="hud-panel">
+      <h1>SPACE TETHER</h1>
+      <p class="subtitle">Sector 01 — Opening Route</p>
+      <div class="status-row">
+        <span>Target Dock:</span>
+        <span id="distance-readout">-- m</span>
+      </div>
+      <div class="status-row">
+        <span>Status:</span>
+        <span id="dock-status" class="status-active">EN ROUTE</span>
+      </div>
+    </div>
+
+    <div class="controls-hint">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd> to thrust</span>
+      <span>•</span>
+      <span><kbd>Space</kbd> to brake</span>
+    </div>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>

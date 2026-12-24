@@ -1,0 +1,385 @@
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
+
+const distanceReadout = document.getElementById("distance-readout");
+const dockStatusEl = document.getElementById("dock-status");
+
+const keys = new Set();
+window.addEventListener("keydown", (e) => {
+  keys.add(e.code);
+});
+window.addEventListener("keyup", (e) => {
+  keys.delete(e.code);
+});
+
+let width = 0;
+let height = 0;
+
+// Starfield layers for subtle depth
+const stars = [];
+const STAR_COUNT = 240;
+
+function initStars() {
+  stars.length = 0;
+  for (let i = 0; i < STAR_COUNT; i++) {
+    const layer = Math.random();
+    stars.push({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      radius: 0.6 + layer * 1.5,
+      alpha: 0.35 + Math.random() * 0.65,
+      twinkleSpeed: 0.8 + Math.random() * 2.2,
+      phase: Math.random() * Math.PI * 2,
+      tint: Math.random() > 0.82 ? "#9ecbff" : "#ffffff",
+    });
+  }
+}
+
+function resize() {
+  width = window.innerWidth;
+  height = window.innerHeight;
+  canvas.width = width;
+  canvas.height = height;
+  initStars();
+  layoutScene();
+}
+
+window.addEventListener("resize", resize);
+
+// Scene entities positioned in screen-relative coordinates so the starting route is always clear
+const originCraft = {
+  x: 0,
+  y: 0,
+  width: 150,
+  height: 76,
+  dockOffsetX: 88,
+  dockOffsetY: 0,
+  dockRadius: 28,
+  label: "USCSS HELIOS",
+};
+
+const targetCraft = {
+  x: 0,
+  y: 0,
+  width: 164,
+  height: 82,
+  dockOffsetX: -94,
+  dockOffsetY: 0,
+  dockRadius: 30,
+  label: "RELAY-04",
+};
+
+const astronaut = {
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  angle: 0,
+  radius: 13,
+  thrusting: false,
+  docked: false,
+};
+
+const particles = [];
+
+function layoutScene() {
+  const marginX = Math.max(150, width * 0.18);
+  originCraft.x = marginX;
+  originCraft.y = height * 0.56;
+
+  targetCraft.x = width - marginX;
+  targetCraft.y = height * 0.44;
+
+  // Place astronaut just outside the origin spacecraft's docking area
+  if (!astronaut.docked && astronaut.x === 0 && astronaut.y === 0) {
+    astronaut.x = originCraft.x + originCraft.dockOffsetX + 42;
+    astronaut.y = originCraft.y + originCraft.dockOffsetY;
+  }
+}
+
+function getDockWorldPos(craft) {
+  return {
+    x: craft.x + craft.dockOffsetX,
+    y: craft.y + craft.dockOffsetY,
+  };
+}
+
+function spawnThrusterParticle(x, y, dirX, dirY) {
+  particles.push({
+    x,
+    y,
+    vx: dirX * (40 + Math.random() * 45) + (Math.random() - 0.5) * 18,
+    vy: dirY * (40 + Math.random() * 45) + (Math.random() - 0.5) * 18,
+    life: 0.45,
+    maxLife: 0.45,
+    size: 2 + Math.random() * 2,
+  });
+}
+
+function update(dt) {
+  const accel = 150;
+  let ax = 0;
+  let ay = 0;
+
+  if (keys.has("KeyW") || keys.has("ArrowUp")) ay -= 1;
+  if (keys.has("KeyS") || keys.has("ArrowDown")) ay += 1;
+  if (keys.has("KeyA") || keys.has("ArrowLeft")) ax -= 1;
+  if (keys.has("KeyD") || keys.has("ArrowRight")) ax += 1;
+
+  astronaut.thrusting = ax !== 0 || ay !== 0;
+
+  if (astronaut.thrusting) {
+    const len = Math.hypot(ax, ay);
+    ax /= len;
+    ay /= len;
+    astronaut.vx += ax * accel * dt;
+    astronaut.vy += ay * accel * dt;
+    astronaut.angle = Math.atan2(ay, ax);
+
+    if (Math.random() < 0.7) {
+      spawnThrusterParticle(
+        astronaut.x - ax * 12,
+        astronaut.y - ay * 12,
+        -ax,
+        -ay
+      );
+    }
+  }
+
+  if (keys.has("Space")) {
+    astronaut.vx *= Math.pow(0.08, dt);
+    astronaut.vy *= Math.pow(0.08, dt);
+  } else {
+    // Gentle zero-G damping for approachable control
+    astronaut.vx *= Math.pow(0.65, dt);
+    astronaut.vy *= Math.pow(0.65, dt);
+  }
+
+  astronaut.x += astronaut.vx * dt;
+  astronaut.y += astronaut.vy * dt;
+
+  // Keep astronaut within viewport bounds
+  astronaut.x = Math.max(24, Math.min(width - 24, astronaut.x));
+  astronaut.y = Math.max(24, Math.min(height - 24, astronaut.y));
+
+  // Update thruster particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+    }
+  }
+
+  // Check distance to target docking area
+  const targetDock = getDockWorldPos(targetCraft);
+  const dist = Math.hypot(targetDock.x - astronaut.x, targetDock.y - astronaut.y);
+  distanceReadout.textContent = `${Math.max(0, Math.round(dist - targetCraft.dockRadius))} m`;
+
+  if (dist <= targetCraft.dockRadius + 6) {
+    astronaut.docked = true;
+    dockStatusEl.textContent = "DOCKED";
+    dockStatusEl.className = "status-docked";
+  } else {
+    astronaut.docked = false;
+    dockStatusEl.textContent = "EN ROUTE";
+    dockStatusEl.className = "status-active";
+  }
+}
+
+function drawStarfield(time) {
+  // Subtle deep-space gradient
+  const grad = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.5,
+    80,
+    width * 0.5,
+    height * 0.5,
+    Math.max(width, height) * 0.8
+  );
+  grad.addColorStop(0, "#0b1428");
+  grad.addColorStop(1, "#03060e");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  for (const s of stars) {
+    const twinkle = 0.7 + 0.3 * Math.sin(time * s.twinkleSpeed + s.phase);
+    ctx.globalAlpha = s.alpha * twinkle;
+    ctx.fillStyle = s.tint;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawStartingRoute(time) {
+  const start = getDockWorldPos(originCraft);
+  const end = getDockWorldPos(targetCraft);
+
+  ctx.save();
+  ctx.strokeStyle = "rgba(94, 234, 212, 0.28)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 10]);
+  ctx.lineDashOffset = -time * 24;
+  ctx.beginPath();
+  ctx.moveTo(start.x, start.y);
+  ctx.lineTo(end.x, end.y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawDockingArea(craft, time, isTarget) {
+  const dock = getDockWorldPos(craft);
+  const pulse = 0.5 + 0.5 * Math.sin(time * 3.5);
+  const color = isTarget ? "74, 222, 128" : "56, 189, 248";
+
+  ctx.save();
+  // Outer glowing ring
+  ctx.strokeStyle = `rgba(${color}, ${0.45 + pulse * 0.4})`;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(dock.x, dock.y, craft.dockRadius + pulse * 4, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner docking pad
+  ctx.fillStyle = `rgba(${color}, 0.14)`;
+  ctx.beginPath();
+  ctx.arc(dock.x, dock.y, craft.dockRadius - 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Docking crosshairs
+  ctx.strokeStyle = `rgba(${color}, 0.7)`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(dock.x - 10, dock.y);
+  ctx.lineTo(dock.x + 10, dock.y);
+  ctx.moveTo(dock.x, dock.y - 10);
+  ctx.lineTo(dock.x, dock.y + 10);
+  ctx.stroke();
+
+  // Label
+  ctx.fillStyle = `rgba(${color}, 0.9)`;
+  ctx.font = "600 11px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(isTarget ? "DOCKING ZONE" : "LAUNCH DOCK", dock.x, dock.y - craft.dockRadius - 10);
+  ctx.restore();
+}
+
+function drawSpacecraft(craft, isTarget, time) {
+  ctx.save();
+  ctx.translate(craft.x, craft.y);
+
+  // Solar panels
+  ctx.fillStyle = "#1d3557";
+  ctx.strokeStyle = "#457b9d";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(-38, -craft.height * 0.95, 76, 20);
+  ctx.strokeRect(-38, -craft.height * 0.95, 76, 20);
+  ctx.fillRect(-38, craft.height * 0.95 - 20, 76, 20);
+  ctx.strokeRect(-38, craft.height * 0.95 - 20, 76, 20);
+
+  // Main hull
+  ctx.fillStyle = isTarget ? "#2b3a55" : "#334155";
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-craft.width / 2, -craft.height / 2, craft.width, craft.height, 14);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cockpit / viewport
+  ctx.fillStyle = "#38bdf8";
+  ctx.beginPath();
+  ctx.arc(isTarget ? -28 : 28, 0, 10, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Craft name
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "700 12px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(craft.label, 0, craft.height / 2 + 38);
+
+  ctx.restore();
+
+  drawDockingArea(craft, time, isTarget);
+}
+
+function drawTether() {
+  const anchor = getDockWorldPos(originCraft);
+  ctx.save();
+  ctx.strokeStyle = "rgba(186, 230, 253, 0.55)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(anchor.x, anchor.y);
+  ctx.lineTo(astronaut.x, astronaut.y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = "#7dd3fc";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawAstronaut() {
+  ctx.save();
+  ctx.translate(astronaut.x, astronaut.y);
+  ctx.rotate(astronaut.angle);
+
+  // Backpack
+  ctx.fillStyle = "#64748b";
+  ctx.fillRect(-13, -7, 7, 14);
+
+  // Suit body
+  ctx.fillStyle = "#f8fafc";
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(-7, -9, 14, 18, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Helmet + visor
+  ctx.fillStyle = "#e2e8f0";
+  ctx.beginPath();
+  ctx.arc(5, 0, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#0ea5e9";
+  ctx.beginPath();
+  ctx.arc(7, 0, 4.2, -Math.PI * 0.45, Math.PI * 0.45);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  const time = now / 1000;
+
+  update(dt);
+
+  drawStarfield(time);
+  drawStartingRoute(time);
+  drawSpacecraft(originCraft, false, time);
+  drawSpacecraft(targetCraft, true, time);
+  drawTether();
+  drawParticles();
+  drawAstronaut();
+
+  requestAnimationFrame(loop);
+}
+
+resize();
+requestAnimationFrame(loop);
