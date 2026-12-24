@@ -27,7 +27,8 @@ const aim = {
   usingMouse: false,
 };
 
-const TETHER_MAX_RANGE = 280;
+const TETHER_MAX_RANGE = 320;
+const camera = { x: 0, y: 0 };
 
 window.addEventListener("mousemove", (e) => {
   aim.mouseX = e.clientX;
@@ -117,11 +118,20 @@ const targetCraft = {
   ],
 };
 
+const relayBuoy = {
+  x: 0,
+  y: 0,
+  width: 44,
+  height: 44,
+  label: "RELAY BUOY",
+  anchors: [{ id: "buoy-center", ox: 0, oy: 0 }],
+};
+
 let activeAnchor = { craft: originCraft, anchor: originCraft.anchors[0] };
 
 function getAllAnchors() {
   const list = [];
-  for (const craft of [originCraft, targetCraft]) {
+  for (const craft of [originCraft, relayBuoy, targetCraft]) {
     for (const anchor of craft.anchors) {
       const wx = craft.x + anchor.ox;
       const wy = craft.y + anchor.oy;
@@ -201,17 +211,21 @@ const astronaut = {
 const particles = [];
 
 function layoutScene() {
-  const marginX = Math.max(150, width * 0.18);
-  originCraft.x = marginX;
+  originCraft.x = 180;
   originCraft.y = height * 0.56;
 
-  targetCraft.x = width - marginX;
+  relayBuoy.x = 730;
+  relayBuoy.y = height * 0.5;
+
+  targetCraft.x = 1280;
   targetCraft.y = height * 0.44;
 
   // Place astronaut just outside the origin spacecraft's docking area
   if (!astronaut.docked && astronaut.x === 0 && astronaut.y === 0) {
     astronaut.x = originCraft.x + originCraft.dockOffsetX + 42;
     astronaut.y = originCraft.y + originCraft.dockOffsetY;
+    camera.x = astronaut.x - width * 0.35;
+    camera.y = astronaut.y - height * 0.5;
   }
 }
 
@@ -314,21 +328,11 @@ function update(dt) {
   astronaut.x += astronaut.vx * dt;
   astronaut.y += astronaut.vy * dt;
 
-  // Keep astronaut within viewport bounds and stop velocity into edges
-  if (astronaut.x < 24) {
-    astronaut.x = 24;
-    astronaut.vx = Math.max(0, astronaut.vx);
-  } else if (astronaut.x > width - 24) {
-    astronaut.x = width - 24;
-    astronaut.vx = Math.min(0, astronaut.vx);
-  }
-  if (astronaut.y < 24) {
-    astronaut.y = 24;
-    astronaut.vy = Math.max(0, astronaut.vy);
-  } else if (astronaut.y > height - 24) {
-    astronaut.y = height - 24;
-    astronaut.vy = Math.min(0, astronaut.vy);
-  }
+  // Smooth camera follow
+  const targetCamX = astronaut.x - width * 0.45;
+  const targetCamY = astronaut.y - height * 0.5;
+  camera.x += (targetCamX - camera.x) * Math.min(1, 5 * dt);
+  camera.y += (targetCamY - camera.y) * Math.min(1, 5 * dt);
 
   // Keyboard aiming (Q / E) or mouse aiming
   if (keys.has("KeyQ")) {
@@ -340,7 +344,9 @@ function update(dt) {
     aim.angle += 2.6 * dt;
   }
   if (aim.usingMouse) {
-    aim.angle = Math.atan2(aim.mouseY - astronaut.y, aim.mouseX - astronaut.x);
+    const worldMouseX = aim.mouseX + camera.x;
+    const worldMouseY = aim.mouseY + camera.y;
+    aim.angle = Math.atan2(worldMouseY - astronaut.y, worldMouseX - astronaut.x);
   }
 
   // Update thruster particles
@@ -418,8 +424,54 @@ function drawStartingRoute(time) {
   ctx.lineDashOffset = -time * 24;
   ctx.beginPath();
   ctx.moveTo(start.x, start.y);
+  ctx.lineTo(relayBuoy.x, relayBuoy.y);
   ctx.lineTo(end.x, end.y);
   ctx.stroke();
+  ctx.restore();
+}
+
+function drawRelayBuoy() {
+  ctx.save();
+  ctx.translate(relayBuoy.x, relayBuoy.y);
+  ctx.fillStyle = "#1e293b";
+  ctx.strokeStyle = "#64748b";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "600 11px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(relayBuoy.label, 0, 32);
+  ctx.restore();
+}
+
+function drawGoalIndicator() {
+  const targetDock = getDockWorldPos(targetCraft);
+  const screenX = targetDock.x - camera.x;
+  const screenY = targetDock.y - camera.y;
+  if (screenX >= 40 && screenX <= width - 40 && screenY >= 40 && screenY <= height - 40) {
+    return;
+  }
+
+  const angle = Math.atan2(screenY - height / 2, screenX - width / 2);
+  const pad = 42;
+  const ix = Math.max(pad, Math.min(width - pad, width / 2 + Math.cos(angle) * (width / 2 - pad)));
+  const iy = Math.max(pad, Math.min(height - pad, height / 2 + Math.sin(angle) * (height / 2 - pad)));
+
+  ctx.save();
+  ctx.translate(ix, iy);
+  ctx.rotate(angle);
+  ctx.fillStyle = "#4ade80";
+  ctx.beginPath();
+  ctx.moveTo(12, 0);
+  ctx.lineTo(-8, -7);
+  ctx.lineTo(-4, 0);
+  ctx.lineTo(-8, 7);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 }
 
@@ -640,14 +692,21 @@ function loop(now) {
   update(dt);
 
   drawStarfield(time);
+
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
   drawStartingRoute(time);
   drawSpacecraft(originCraft, false, time);
+  drawRelayBuoy();
   drawSpacecraft(targetCraft, true, time);
   drawAnchors(time);
   drawTether();
   drawAimReticle();
   drawParticles();
   drawAstronaut();
+  ctx.restore();
+
+  drawGoalIndicator();
 
   requestAnimationFrame(loop);
 }
