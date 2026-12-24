@@ -117,7 +117,8 @@ function spawnThrusterParticle(x, y, dirX, dirY) {
 }
 
 function update(dt) {
-  const accel = 150;
+  const accel = 180;
+  const maxSpeed = 240;
   let ax = 0;
   let ay = 0;
 
@@ -134,7 +135,14 @@ function update(dt) {
     ay /= len;
     astronaut.vx += ax * accel * dt;
     astronaut.vy += ay * accel * dt;
-    astronaut.angle = Math.atan2(ay, ax);
+
+    // Smoothly rotate toward thrust direction
+    const targetAngle = Math.atan2(ay, ax);
+    const angleDiff = Math.atan2(
+      Math.sin(targetAngle - astronaut.angle),
+      Math.cos(targetAngle - astronaut.angle)
+    );
+    astronaut.angle += angleDiff * Math.min(1, 10 * dt);
 
     if (Math.random() < 0.7) {
       spawnThrusterParticle(
@@ -147,20 +155,40 @@ function update(dt) {
   }
 
   if (keys.has("Space")) {
-    astronaut.vx *= Math.pow(0.08, dt);
-    astronaut.vy *= Math.pow(0.08, dt);
+    astronaut.vx *= Math.pow(0.06, dt);
+    astronaut.vy *= Math.pow(0.06, dt);
   } else {
-    // Gentle zero-G damping for approachable control
-    astronaut.vx *= Math.pow(0.65, dt);
-    astronaut.vy *= Math.pow(0.65, dt);
+    // Light zero-G drag so momentum carries the astronaut smoothly after release
+    astronaut.vx *= Math.pow(0.86, dt);
+    astronaut.vy *= Math.pow(0.86, dt);
+  }
+
+  // Cap maximum drift speed
+  const speed = Math.hypot(astronaut.vx, astronaut.vy);
+  if (speed > maxSpeed) {
+    const scale = maxSpeed / speed;
+    astronaut.vx *= scale;
+    astronaut.vy *= scale;
   }
 
   astronaut.x += astronaut.vx * dt;
   astronaut.y += astronaut.vy * dt;
 
-  // Keep astronaut within viewport bounds
-  astronaut.x = Math.max(24, Math.min(width - 24, astronaut.x));
-  astronaut.y = Math.max(24, Math.min(height - 24, astronaut.y));
+  // Keep astronaut within viewport bounds and stop velocity into edges
+  if (astronaut.x < 24) {
+    astronaut.x = 24;
+    astronaut.vx = Math.max(0, astronaut.vx);
+  } else if (astronaut.x > width - 24) {
+    astronaut.x = width - 24;
+    astronaut.vx = Math.min(0, astronaut.vx);
+  }
+  if (astronaut.y < 24) {
+    astronaut.y = 24;
+    astronaut.vy = Math.max(0, astronaut.vy);
+  } else if (astronaut.y > height - 24) {
+    astronaut.y = height - 24;
+    astronaut.vy = Math.min(0, astronaut.vy);
+  }
 
   // Update thruster particles
   for (let i = particles.length - 1; i >= 0; i--) {
