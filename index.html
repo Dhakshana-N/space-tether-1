@@ -12,7 +12,15 @@
   <div id="hud">
     <div class="hud-panel">
       <h1>SPACE TETHER</h1>
-      <p class="subtitle">Sector 01 — Opening Route</p>
+      <p id="level-subtitle" class="subtitle">Level 1 / 5 — Opening Route</p>
+      <div class="level-selector">
+        <button class="lvl-btn active" data-level="1" type="button">L1</button>
+        <button class="lvl-btn" data-level="2" type="button">L2</button>
+        <button class="lvl-btn" data-level="3" type="button">L3</button>
+        <button class="lvl-btn" data-level="4" type="button">L4</button>
+        <button class="lvl-btn" data-level="5" type="button">L5</button>
+        <button id="hud-restart-btn" class="hud-restart-btn" type="button">Restart</button>
+      </div>
       <div class="status-row">
         <span>Next Ship:</span>
         <span id="distance-readout">-- m</span>
@@ -60,7 +68,7 @@
         </div>
         <div class="overlay-actions">
           <button id="restart-btn" type="button">Restart Level</button>
-          <button id="next-level-btn" type="button" class="btn-secondary">Continue to Level 3</button>
+          <button id="next-level-btn" type="button" class="btn-secondary">Next Level</button>
         </div>
       </div>
     </div>
