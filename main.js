@@ -3,6 +3,7 @@ const ctx = canvas.getContext("2d");
 
 const distanceReadout = document.getElementById("distance-readout");
 const routeProgressEl = document.getElementById("route-progress");
+const switchesReadout = document.getElementById("switches-readout");
 const energyReadout = document.getElementById("energy-readout");
 const energyBarFill = document.getElementById("energy-bar-fill");
 const dockStatusEl = document.getElementById("dock-status");
@@ -529,6 +530,8 @@ function update(dt, time) {
   const impactSpeed = Math.hypot(astronaut.vx, astronaut.vy);
   distanceReadout.textContent = `${Math.max(0, Math.round(dist - currentGoalShip.dockRadius))} m (${currentGoalShip.label})`;
   routeProgressEl.textContent = `${currentGoalIndex} / ${routeShips.length - 1}`;
+  const activeSwitchCount = switches.filter((s) => s.active).length;
+  switchesReadout.textContent = `${activeSwitchCount} / ${switches.length}`;
   const energyPct = Math.round((tetherEnergy / MAX_TETHER_ENERGY) * 100);
   energyReadout.textContent = `${energyPct}%`;
   energyBarFill.style.width = `${energyPct}%`;
