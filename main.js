@@ -266,6 +266,7 @@ function resetLevel() {
   astronaut.docked = false;
   astronaut.lost = false;
   currentGoalIndex = 1;
+  for (const sw of switches) sw.active = false;
   activeAnchor = { craft: originCraft, anchor: originCraft.anchors[0] };
   levelStartTime = performance.now();
   overlayStats.classList.add("hidden");
@@ -315,6 +316,11 @@ const hazards = [
   { x: 980, y: 0, baseY: 0, radius: 24, amp: 65, speed: 1.0 },
 ];
 
+const switches = [
+  { id: "sw-a", label: "DOCK SWITCH A", x: 470, y: 0, baseY: 0, radius: 18, active: false },
+  { id: "sw-b", label: "GATE SWITCH B", x: 940, y: 0, baseY: 0, radius: 18, active: false },
+];
+
 const particles = [];
 
 function layoutScene() {
@@ -344,6 +350,9 @@ function layoutScene() {
   hazards[0].y = hazards[0].baseY;
   hazards[1].baseY = height * 0.62;
   hazards[1].y = hazards[1].baseY;
+
+  switches[0].y = height * 0.24;
+  switches[1].y = height * 0.28;
 
   // Place astronaut just outside the origin spacecraft's docking area
   if (!astronaut.docked && astronaut.x === 0 && astronaut.y === 0) {
@@ -494,6 +503,14 @@ function update(dt, time) {
     }
   }
 
+  // Check environmental switches
+  for (const sw of switches) {
+    if (!sw.active && Math.hypot(astronaut.x - sw.x, astronaut.y - sw.y) < sw.radius + astronaut.radius) {
+      sw.active = true;
+      promptBanner.textContent = `${sw.label} activated!`;
+    }
+  }
+
   // Check distance to current goal ship's docking area
   const currentGoalShip = routeShips[currentGoalIndex];
   const targetDock = getDockWorldPos(currentGoalShip);
@@ -503,6 +520,10 @@ function update(dt, time) {
   routeProgressEl.textContent = `${currentGoalIndex} / ${routeShips.length - 1}`;
 
   if (dist <= currentGoalShip.dockRadius + 6) {
+    if (currentGoalShip === waypoint2 && !switches[0].active) {
+      promptBanner.textContent = "WAYPOINT-02 dock locked! Activate DOCK SWITCH A first.";
+      return;
+    }
     if (impactSpeed <= 120) {
       if (currentGoalIndex < routeShips.length - 1) {
         currentGoalIndex++;
@@ -531,6 +552,13 @@ function update(dt, time) {
       triggerLoss("Docked too fast! Slow down before entering the docking zone.");
     }
     return;
+  }
+
+  // Check blocked route barrier (opened by GATE SWITCH B)
+  if (!switches[1].active && Math.abs(astronaut.x - 1220) < astronaut.radius + 8) {
+    astronaut.x = 1220 - (astronaut.radius + 8);
+    astronaut.vx = Math.min(0, astronaut.vx);
+    promptBanner.textContent = "Route blocked! Activate GATE SWITCH B to open barrier.";
   }
 
   // Check hazard collisions
@@ -616,6 +644,41 @@ function drawTargetPath() {
   ctx.lineTo(targetCraft.x, targetCraft.baseY + 130);
   ctx.stroke();
   ctx.restore();
+}
+
+function drawSwitches(time) {
+  const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+  for (const sw of switches) {
+    ctx.save();
+    ctx.translate(sw.x, sw.y);
+
+    ctx.fillStyle = sw.active ? "rgba(74, 222, 128, 0.2)" : "rgba(250, 204, 21, 0.16)";
+    ctx.strokeStyle = sw.active ? "#4ade80" : `rgba(250, 204, 21, ${0.55 + pulse * 0.4})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, sw.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = sw.active ? "#4ade80" : "#facc15";
+    ctx.font = "700 10px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`${sw.label}: ${sw.active ? "ACTIVE" : "INACTIVE"}`, 0, -sw.radius - 8);
+    ctx.restore();
+  }
+
+  // Draw laser barrier if GATE SWITCH B is inactive
+  if (!switches[1].active) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(248, 113, 113, 0.8)";
+    ctx.lineWidth = 4;
+    ctx.setLineDash([10, 6]);
+    ctx.beginPath();
+    ctx.moveTo(1220, 40);
+    ctx.lineTo(1220, height - 40);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function drawHazards(time) {
@@ -935,6 +998,7 @@ function loop(now) {
   ctx.translate(-camera.x, -camera.y);
   drawStartingRoute(time);
   drawTargetPath();
+  drawSwitches(time);
   drawHazards(time);
   for (let i = 0; i < routeShips.length; i++) {
     drawSpacecraft(routeShips[i], i === currentGoalIndex, time);
