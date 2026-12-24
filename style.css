@@ -84,6 +84,69 @@ body {
   color: #b7c9e6;
 }
 
+.prompt-banner {
+  align-self: center;
+  background: rgba(14, 24, 48, 0.82);
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #e2f5ff;
+  backdrop-filter: blur(6px);
+}
+
+.complete-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 7, 17, 0.55);
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+}
+
+.complete-overlay.hidden {
+  display: none;
+}
+
+.complete-card {
+  background: rgba(10, 18, 36, 0.92);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  border-radius: 14px;
+  padding: 28px 36px;
+  text-align: center;
+}
+
+.complete-card h2 {
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  color: #4ade80;
+  margin-bottom: 6px;
+}
+
+.complete-card p {
+  font-size: 14px;
+  color: #cbd5e1;
+  margin-bottom: 18px;
+}
+
+#restart-btn {
+  background: #22c55e;
+  color: #04130a;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#restart-btn:hover {
+  background: #4ade80;
+}
+
 kbd {
   display: inline-block;
   padding: 2px 6px;

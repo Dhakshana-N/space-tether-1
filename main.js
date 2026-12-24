@@ -3,12 +3,17 @@ const ctx = canvas.getContext("2d");
 
 const distanceReadout = document.getElementById("distance-readout");
 const dockStatusEl = document.getElementById("dock-status");
+const promptBanner = document.getElementById("prompt-banner");
+const completeOverlay = document.getElementById("complete-overlay");
+const restartBtn = document.getElementById("restart-btn");
 
 const keys = new Set();
 window.addEventListener("keydown", (e) => {
   keys.add(e.code);
   if (e.code === "KeyF") {
     latchTargetedAnchor();
+  } else if (e.code === "KeyR") {
+    releaseTether();
   }
 });
 window.addEventListener("keyup", (e) => {
@@ -36,8 +41,14 @@ window.addEventListener("mousedown", (e) => {
     aim.mouseY = e.clientY;
     aim.usingMouse = true;
     latchTargetedAnchor();
+  } else if (e.button === 2) {
+    releaseTether();
   }
 });
+
+window.addEventListener("contextmenu", (e) => e.preventDefault());
+
+restartBtn.addEventListener("click", resetLevel);
 
 let width = 0;
 let height = 0;
