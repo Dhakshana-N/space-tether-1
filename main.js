@@ -439,13 +439,88 @@ function drawSpacecraft(craft, isTarget, time) {
 }
 
 function drawTether() {
-  const anchor = getDockWorldPos(originCraft);
+  const anchorX = activeAnchor.craft.x + activeAnchor.anchor.ox;
+  const anchorY = activeAnchor.craft.y + activeAnchor.anchor.oy;
   ctx.save();
   ctx.strokeStyle = "rgba(186, 230, 253, 0.55)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(anchor.x, anchor.y);
+  ctx.moveTo(anchorX, anchorY);
   ctx.lineTo(astronaut.x, astronaut.y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawAnchors(time) {
+  const targeted = getTargetedAnchor();
+  const pulse = 0.5 + 0.5 * Math.sin(time * 5);
+
+  for (const item of getAllAnchors()) {
+    const isActive =
+      activeAnchor.craft === item.craft &&
+      activeAnchor.anchor.id === item.anchor.id;
+    const isTargeted =
+      targeted &&
+      targeted.craft === item.craft &&
+      targeted.anchor.id === item.anchor.id;
+
+    ctx.save();
+
+    if (item.reachable) {
+      // Highlight ring for reachable anchors
+      ctx.strokeStyle = isTargeted
+        ? "rgba(250, 204, 21, 0.95)"
+        : `rgba(56, 189, 248, ${0.45 + pulse * 0.45})`;
+      ctx.lineWidth = isTargeted ? 2.5 : 1.8;
+      ctx.beginPath();
+      ctx.arc(item.x, item.y, isTargeted ? 13 + pulse * 2 : 10, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Anchor node
+    ctx.fillStyle = isActive
+      ? "#4ade80"
+      : item.reachable
+      ? "#38bdf8"
+      : "#475569";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(item.x, item.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
+function drawAimReticle() {
+  const targeted = getTargetedAnchor();
+  const endX = targeted
+    ? targeted.x
+    : astronaut.x + Math.cos(aim.angle) * 75;
+  const endY = targeted
+    ? targeted.y
+    : astronaut.y + Math.sin(aim.angle) * 75;
+
+  ctx.save();
+  ctx.strokeStyle = targeted
+    ? "rgba(250, 204, 21, 0.7)"
+    : "rgba(148, 163, 184, 0.4)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 5]);
+  ctx.beginPath();
+  ctx.moveTo(astronaut.x, astronaut.y);
+  ctx.lineTo(endX, endY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Small reticle at aim tip
+  ctx.strokeStyle = targeted
+    ? "rgba(250, 204, 21, 0.9)"
+    : "rgba(148, 163, 184, 0.6)";
+  ctx.beginPath();
+  ctx.arc(endX, endY, 5, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 }
@@ -505,7 +580,9 @@ function loop(now) {
   drawStartingRoute(time);
   drawSpacecraft(originCraft, false, time);
   drawSpacecraft(targetCraft, true, time);
+  drawAnchors(time);
   drawTether();
+  drawAimReticle();
   drawParticles();
   drawAstronaut();
 
