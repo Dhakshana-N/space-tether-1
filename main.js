@@ -598,12 +598,20 @@ function update(dt, time) {
   astronaut.docked = false;
   dockStatusEl.textContent = "EN ROUTE";
   dockStatusEl.className = "status-active";
-  if (activeAnchor) {
+  if (tetherEnergy <= 0) {
+    promptBanner.textContent = "WARNING: Out of tether energy! Use thrusters or restart.";
+    promptBanner.style.borderColor = "rgba(248, 113, 113, 0.75)";
+    promptBanner.style.color = "#fecaca";
+  } else if (activeAnchor) {
     promptBanner.textContent =
       "Hold Shift to reel in • R or Right-Click to release";
+    promptBanner.style.borderColor = "rgba(94, 234, 212, 0.35)";
+    promptBanner.style.color = "#e2f5ff";
   } else {
     promptBanner.textContent =
       "Aim at a glowing anchor and Click / F to attach tether";
+    promptBanner.style.borderColor = "rgba(94, 234, 212, 0.35)";
+    promptBanner.style.color = "#e2f5ff";
   }
 }
 
