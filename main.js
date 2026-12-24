@@ -2,6 +2,7 @@ const canvas = document.getElementById("scene");
 const ctx = canvas.getContext("2d");
 
 const distanceReadout = document.getElementById("distance-readout");
+const routeProgressEl = document.getElementById("route-progress");
 const dockStatusEl = document.getElementById("dock-status");
 const promptBanner = document.getElementById("prompt-banner");
 const completeOverlay = document.getElementById("complete-overlay");
@@ -499,6 +500,7 @@ function update(dt, time) {
   const dist = Math.hypot(targetDock.x - astronaut.x, targetDock.y - astronaut.y);
   const impactSpeed = Math.hypot(astronaut.vx, astronaut.vy);
   distanceReadout.textContent = `${Math.max(0, Math.round(dist - currentGoalShip.dockRadius))} m (${currentGoalShip.label})`;
+  routeProgressEl.textContent = `${currentGoalIndex} / ${routeShips.length - 1}`;
 
   if (dist <= currentGoalShip.dockRadius + 6) {
     if (impactSpeed <= 120) {
