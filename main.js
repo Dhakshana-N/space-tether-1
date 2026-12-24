@@ -3,6 +3,8 @@ const ctx = canvas.getContext("2d");
 
 const distanceReadout = document.getElementById("distance-readout");
 const routeProgressEl = document.getElementById("route-progress");
+const energyReadout = document.getElementById("energy-readout");
+const energyBarFill = document.getElementById("energy-bar-fill");
 const dockStatusEl = document.getElementById("dock-status");
 const promptBanner = document.getElementById("prompt-banner");
 const completeOverlay = document.getElementById("complete-overlay");
@@ -37,6 +39,8 @@ const aim = {
 };
 
 const TETHER_MAX_RANGE = 320;
+const MAX_TETHER_ENERGY = 100;
+let tetherEnergy = MAX_TETHER_ENERGY;
 const camera = { x: 0, y: 0 };
 
 window.addEventListener("mousemove", (e) => {
@@ -245,9 +249,14 @@ function getTargetedAnchor() {
 }
 
 function latchTargetedAnchor() {
-  if (astronaut.docked) return;
+  if (astronaut.docked || astronaut.lost) return;
+  if (tetherEnergy < 10) {
+    promptBanner.textContent = "Out of tether energy!";
+    return;
+  }
   const target = getTargetedAnchor();
   if (target) {
+    tetherEnergy = Math.max(0, tetherEnergy - 10);
     activeAnchor = { craft: target.craft, anchor: target.anchor };
   }
 }
@@ -266,6 +275,7 @@ function resetLevel() {
   astronaut.docked = false;
   astronaut.lost = false;
   currentGoalIndex = 1;
+  tetherEnergy = MAX_TETHER_ENERGY;
   for (const sw of switches) sw.active = false;
   activeAnchor = { craft: originCraft, anchor: originCraft.anchors[0] };
   levelStartTime = performance.now();
@@ -446,10 +456,11 @@ function update(dt, time) {
     const dy = ayPos - astronaut.y;
     const dist = Math.hypot(dx, dy) || 1;
 
-    if (keys.has("ShiftLeft") || keys.has("ShiftRight")) {
+    if ((keys.has("ShiftLeft") || keys.has("ShiftRight")) && tetherEnergy > 0) {
       const reelAccel = 260;
       astronaut.vx += (dx / dist) * reelAccel * dt;
       astronaut.vy += (dy / dist) * reelAccel * dt;
+      tetherEnergy = Math.max(0, tetherEnergy - 18 * dt);
     }
 
     if (dist > TETHER_MAX_RANGE) {
@@ -518,6 +529,10 @@ function update(dt, time) {
   const impactSpeed = Math.hypot(astronaut.vx, astronaut.vy);
   distanceReadout.textContent = `${Math.max(0, Math.round(dist - currentGoalShip.dockRadius))} m (${currentGoalShip.label})`;
   routeProgressEl.textContent = `${currentGoalIndex} / ${routeShips.length - 1}`;
+  const energyPct = Math.round((tetherEnergy / MAX_TETHER_ENERGY) * 100);
+  energyReadout.textContent = `${energyPct}%`;
+  energyBarFill.style.width = `${energyPct}%`;
+  energyBarFill.style.backgroundColor = energyPct > 25 ? "#38bdf8" : "#f87171";
 
   if (dist <= currentGoalShip.dockRadius + 6) {
     if (currentGoalShip === waypoint2 && !switches[0].active) {
