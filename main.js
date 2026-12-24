@@ -218,7 +218,8 @@ function layoutScene() {
   relayBuoy.y = height * 0.5;
 
   targetCraft.x = 1280;
-  targetCraft.y = height * 0.44;
+  targetCraft.baseY = height * 0.44;
+  targetCraft.y = targetCraft.baseY;
 
   // Place astronaut just outside the origin spacecraft's docking area
   if (!astronaut.docked && astronaut.x === 0 && astronaut.y === 0) {
@@ -248,7 +249,10 @@ function spawnThrusterParticle(x, y, dirX, dirY) {
   });
 }
 
-function update(dt) {
+function update(dt, time) {
+  // Move destination spacecraft along a smooth, readable vertical patrol path
+  targetCraft.y = targetCraft.baseY + Math.sin(time * 0.9) * 130;
+
   const accel = 180;
   const maxSpeed = 240;
   let ax = 0;
@@ -426,6 +430,18 @@ function drawStartingRoute(time) {
   ctx.moveTo(start.x, start.y);
   ctx.lineTo(relayBuoy.x, relayBuoy.y);
   ctx.lineTo(end.x, end.y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTargetPath() {
+  ctx.save();
+  ctx.strokeStyle = "rgba(74, 222, 128, 0.2)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 8]);
+  ctx.beginPath();
+  ctx.moveTo(targetCraft.x, targetCraft.baseY - 130);
+  ctx.lineTo(targetCraft.x, targetCraft.baseY + 130);
   ctx.stroke();
   ctx.restore();
 }
@@ -689,13 +705,14 @@ function loop(now) {
   lastTime = now;
   const time = now / 1000;
 
-  update(dt);
+  update(dt, time);
 
   drawStarfield(time);
 
   ctx.save();
   ctx.translate(-camera.x, -camera.y);
   drawStartingRoute(time);
+  drawTargetPath();
   drawSpacecraft(originCraft, false, time);
   drawRelayBuoy();
   drawSpacecraft(targetCraft, true, time);
