@@ -142,6 +142,26 @@ const relayBuoy = {
   anchors: [{ id: "buoy-center", ox: 0, oy: 0 }],
 };
 
+const relayNorth = {
+  x: 0,
+  y: 0,
+  width: 44,
+  height: 44,
+  label: "RELAY-NORTH",
+  anchors: [{ id: "buoy-north", ox: 0, oy: 0 }],
+};
+
+const relaySouth = {
+  x: 0,
+  y: 0,
+  width: 44,
+  height: 44,
+  label: "RELAY-SOUTH",
+  anchors: [{ id: "buoy-south", ox: 0, oy: 0 }],
+};
+
+const routeBuoys = [relayNorth, relayBuoy, relaySouth];
+
 const waypoint1 = {
   x: 0,
   y: 0,
@@ -181,7 +201,7 @@ let activeAnchor = { craft: originCraft, anchor: originCraft.anchors[0] };
 
 function getAllAnchors() {
   const list = [];
-  for (const craft of [...routeShips, relayBuoy]) {
+  for (const craft of [...routeShips, ...routeBuoys]) {
     for (const anchor of craft.anchors) {
       const wx = craft.x + anchor.ox;
       const wy = craft.y + anchor.oy;
@@ -303,8 +323,14 @@ function layoutScene() {
   waypoint1.x = 580;
   waypoint1.y = height * 0.36;
 
+  relayNorth.x = 760;
+  relayNorth.y = height * 0.28;
+
   relayBuoy.x = 840;
   relayBuoy.y = height * 0.52;
+
+  relaySouth.x = 780;
+  relaySouth.y = height * 0.74;
 
   waypoint2.x = 1100;
   waypoint2.y = height * 0.64;
@@ -613,21 +639,23 @@ function drawHazards(time) {
 }
 
 function drawRelayBuoy() {
-  ctx.save();
-  ctx.translate(relayBuoy.x, relayBuoy.y);
-  ctx.fillStyle = "#1e293b";
-  ctx.strokeStyle = "#64748b";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(0, 0, 16, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  for (const buoy of routeBuoys) {
+    ctx.save();
+    ctx.translate(buoy.x, buoy.y);
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "600 11px Segoe UI, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(relayBuoy.label, 0, 32);
-  ctx.restore();
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "600 11px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(buoy.label, 0, 32);
+    ctx.restore();
+  }
 }
 
 function drawGoalIndicator() {
@@ -801,6 +829,14 @@ function drawAimReticle() {
     : astronaut.y + Math.sin(aim.angle) * 75;
 
   ctx.save();
+  // Subtle tether max-range ring around the astronaut
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
+  ctx.lineWidth = 1;
+  ctx.setLineDash([6, 8]);
+  ctx.beginPath();
+  ctx.arc(astronaut.x, astronaut.y, TETHER_MAX_RANGE, 0, Math.PI * 2);
+  ctx.stroke();
+
   ctx.strokeStyle = targeted
     ? "rgba(250, 204, 21, 0.7)"
     : "rgba(148, 163, 184, 0.4)";
@@ -819,6 +855,13 @@ function drawAimReticle() {
   ctx.beginPath();
   ctx.arc(endX, endY, 5, 0, Math.PI * 2);
   ctx.stroke();
+
+  if (targeted) {
+    ctx.fillStyle = "rgba(250, 204, 21, 0.95)";
+    ctx.font = "700 10px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("IN RANGE", endX, endY - 18);
+  }
   ctx.restore();
 }
 
