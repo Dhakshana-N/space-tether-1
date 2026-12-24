@@ -610,10 +610,10 @@ function update(dt, time) {
   dockStatusEl.textContent = "EN ROUTE";
   dockStatusEl.className = "status-active";
   if (tetherEnergy <= 0) {
-    promptBanner.textContent = "WARNING: Out of tether energy! Use thrusters or restart.";
-    promptBanner.style.borderColor = "rgba(248, 113, 113, 0.75)";
-    promptBanner.style.color = "#fecaca";
-  } else if (activeAnchor) {
+    triggerLoss("Out of tether energy before reaching RELAY-04!");
+    return;
+  }
+  if (activeAnchor) {
     promptBanner.textContent =
       "Hold Shift to reel in • R or Right-Click to release";
     promptBanner.style.borderColor = "rgba(94, 234, 212, 0.35)";
