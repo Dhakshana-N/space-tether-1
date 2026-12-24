@@ -164,10 +164,27 @@ function getTargetedAnchor() {
 }
 
 function latchTargetedAnchor() {
+  if (astronaut.docked) return;
   const target = getTargetedAnchor();
   if (target) {
     activeAnchor = { craft: target.craft, anchor: target.anchor };
   }
+}
+
+function releaseTether() {
+  if (astronaut.docked) return;
+  activeAnchor = null;
+}
+
+function resetLevel() {
+  astronaut.x = originCraft.x + originCraft.dockOffsetX + 42;
+  astronaut.y = originCraft.y + originCraft.dockOffsetY;
+  astronaut.vx = 0;
+  astronaut.vy = 0;
+  astronaut.angle = 0;
+  astronaut.docked = false;
+  activeAnchor = { craft: originCraft, anchor: originCraft.anchors[0] };
+  completeOverlay.classList.add("hidden");
 }
 
 const astronaut = {
@@ -264,6 +281,28 @@ function update(dt) {
     astronaut.vy *= Math.pow(0.86, dt);
   }
 
+  // Tether reel-in (Shift) and max-range constraint when attached
+  if (activeAnchor) {
+    const axPos = activeAnchor.craft.x + activeAnchor.anchor.ox;
+    const ayPos = activeAnchor.craft.y + activeAnchor.anchor.oy;
+    const dx = axPos - astronaut.x;
+    const dy = ayPos - astronaut.y;
+    const dist = Math.hypot(dx, dy) || 1;
+
+    if (keys.has("ShiftLeft") || keys.has("ShiftRight")) {
+      const reelAccel = 260;
+      astronaut.vx += (dx / dist) * reelAccel * dt;
+      astronaut.vy += (dy / dist) * reelAccel * dt;
+    }
+
+    if (dist > TETHER_MAX_RANGE) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      astronaut.x = axPos - nx * TETHER_MAX_RANGE;
+      astronaut.y = ayPos - ny * TETHER_MAX_RANGE;
+    }
+  }
+
   // Cap maximum drift speed
   const speed = Math.hypot(astronaut.vx, astronaut.vy);
   if (speed > maxSpeed) {
@@ -322,12 +361,23 @@ function update(dt) {
 
   if (dist <= targetCraft.dockRadius + 6) {
     astronaut.docked = true;
+    astronaut.vx *= 0.85;
+    astronaut.vy *= 0.85;
     dockStatusEl.textContent = "DOCKED";
     dockStatusEl.className = "status-docked";
+    promptBanner.textContent = "Docking complete! Level cleared.";
+    completeOverlay.classList.remove("hidden");
   } else {
     astronaut.docked = false;
     dockStatusEl.textContent = "EN ROUTE";
     dockStatusEl.className = "status-active";
+    if (activeAnchor) {
+      promptBanner.textContent =
+        "Hold Shift to reel in • R or Right-Click to release";
+    } else {
+      promptBanner.textContent =
+        "Aim at a glowing anchor and Click / F to attach tether";
+    }
   }
 }
 
@@ -450,6 +500,7 @@ function drawSpacecraft(craft, isTarget, time) {
 }
 
 function drawTether() {
+  if (!activeAnchor) return;
   const anchorX = activeAnchor.craft.x + activeAnchor.anchor.ox;
   const anchorY = activeAnchor.craft.y + activeAnchor.anchor.oy;
   ctx.save();
@@ -468,6 +519,7 @@ function drawAnchors(time) {
 
   for (const item of getAllAnchors()) {
     const isActive =
+      activeAnchor &&
       activeAnchor.craft === item.craft &&
       activeAnchor.anchor.id === item.anchor.id;
     const isTargeted =
