@@ -7,9 +7,36 @@ const dockStatusEl = document.getElementById("dock-status");
 const keys = new Set();
 window.addEventListener("keydown", (e) => {
   keys.add(e.code);
+  if (e.code === "KeyF") {
+    latchTargetedAnchor();
+  }
 });
 window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
+});
+
+const aim = {
+  angle: 0,
+  mouseX: 0,
+  mouseY: 0,
+  usingMouse: false,
+};
+
+const TETHER_MAX_RANGE = 280;
+
+window.addEventListener("mousemove", (e) => {
+  aim.mouseX = e.clientX;
+  aim.mouseY = e.clientY;
+  aim.usingMouse = true;
+});
+
+window.addEventListener("mousedown", (e) => {
+  if (e.button === 0) {
+    aim.mouseX = e.clientX;
+    aim.mouseY = e.clientY;
+    aim.usingMouse = true;
+    latchTargetedAnchor();
+  }
 });
 
 let width = 0;
@@ -56,6 +83,11 @@ const originCraft = {
   dockOffsetY: 0,
   dockRadius: 28,
   label: "USCSS HELIOS",
+  anchors: [
+    { id: "origin-dock", ox: 88, oy: 0 },
+    { id: "origin-top", ox: 20, oy: -38 },
+    { id: "origin-bottom", ox: 20, oy: 38 },
+  ],
 };
 
 const targetCraft = {
@@ -67,7 +99,65 @@ const targetCraft = {
   dockOffsetY: 0,
   dockRadius: 30,
   label: "RELAY-04",
+  anchors: [
+    { id: "target-dock", ox: -94, oy: 0 },
+    { id: "target-top", ox: -24, oy: -41 },
+    { id: "target-bottom", ox: -24, oy: 41 },
+  ],
 };
+
+let activeAnchor = { craft: originCraft, anchor: originCraft.anchors[0] };
+
+function getAllAnchors() {
+  const list = [];
+  for (const craft of [originCraft, targetCraft]) {
+    for (const anchor of craft.anchors) {
+      const wx = craft.x + anchor.ox;
+      const wy = craft.y + anchor.oy;
+      const dist = Math.hypot(wx - astronaut.x, wy - astronaut.y);
+      list.push({
+        craft,
+        anchor,
+        x: wx,
+        y: wy,
+        dist,
+        reachable: dist <= TETHER_MAX_RANGE,
+      });
+    }
+  }
+  return list;
+}
+
+function getTargetedAnchor() {
+  const aimDirX = Math.cos(aim.angle);
+  const aimDirY = Math.sin(aim.angle);
+  let best = null;
+  let bestScore = Infinity;
+
+  for (const item of getAllAnchors()) {
+    if (!item.reachable) continue;
+    const dx = item.x - astronaut.x;
+    const dy = item.y - astronaut.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const dot = (dx / len) * aimDirX + (dy / len) * aimDirY;
+    if (dot < 0.75) continue; // Must be roughly in the aimed direction (~41 deg cone)
+
+    const anglePenalty = (1 - dot) * 200;
+    const score = anglePenalty + item.dist * 0.25;
+    if (score < bestScore) {
+      bestScore = score;
+      best = item;
+    }
+  }
+  return best;
+}
+
+function latchTargetedAnchor() {
+  const target = getTargetedAnchor();
+  if (target) {
+    activeAnchor = { craft: target.craft, anchor: target.anchor };
+  }
+}
 
 const astronaut = {
   x: 0,
@@ -188,6 +278,19 @@ function update(dt) {
   } else if (astronaut.y > height - 24) {
     astronaut.y = height - 24;
     astronaut.vy = Math.min(0, astronaut.vy);
+  }
+
+  // Keyboard aiming (Q / E) or mouse aiming
+  if (keys.has("KeyQ")) {
+    aim.usingMouse = false;
+    aim.angle -= 2.6 * dt;
+  }
+  if (keys.has("KeyE")) {
+    aim.usingMouse = false;
+    aim.angle += 2.6 * dt;
+  }
+  if (aim.usingMouse) {
+    aim.angle = Math.atan2(aim.mouseY - astronaut.y, aim.mouseX - astronaut.x);
   }
 
   // Update thruster particles
