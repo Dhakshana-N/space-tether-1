@@ -17,9 +17,21 @@ const overlayStats = document.getElementById("overlay-stats");
 const scoreReadout = document.getElementById("score-readout");
 const timeReadout = document.getElementById("time-readout");
 const restartBtn = document.getElementById("restart-btn");
+const hudRestartBtn = document.getElementById("hud-restart-btn");
 const nextLevelBtn = document.getElementById("next-level-btn");
+const levelSubtitleEl = document.getElementById("level-subtitle");
+const lvlButtons = document.querySelectorAll(".lvl-btn");
 
+let currentLevel = 1;
 let levelStartTime = performance.now();
+
+const LEVEL_NAMES = {
+  1: "Opening Route",
+  2: "Wider Crossing",
+  3: "Moving Target",
+  4: "Debris & Switches",
+  5: "Final Crossing",
+};
 
 const keys = new Set();
 window.addEventListener("keydown", (e) => {
@@ -66,13 +78,31 @@ window.addEventListener("mousedown", (e) => {
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 
 restartBtn.addEventListener("click", resetLevel);
+hudRestartBtn.addEventListener("click", resetLevel);
 nextLevelBtn.addEventListener("click", () => {
-  targetCraft.x = 1480;
-  hazards[0].speed = 1.45;
-  hazards[1].speed = 1.25;
-  resetLevel();
-  promptBanner.textContent = "Level 3 — Longer crossing & faster hazards!";
+  if (currentLevel < 5) {
+    loadLevel(currentLevel + 1);
+  }
 });
+
+lvlButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    loadLevel(Number(btn.dataset.level));
+  });
+});
+
+function loadLevel(levelNum) {
+  currentLevel = levelNum;
+  levelSubtitleEl.textContent = `Level ${levelNum} / 5 — ${LEVEL_NAMES[levelNum]}`;
+  lvlButtons.forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.level) === levelNum);
+  });
+
+  // Scale hazard speed slightly per level while keeping controls consistent
+  hazards[0].speed = 0.8 + levelNum * 0.14;
+  hazards[1].speed = 0.65 + levelNum * 0.12;
+  resetLevel();
+}
 
 let width = 0;
 let height = 0;
@@ -570,7 +600,12 @@ function update(dt, time) {
         scoreReadout.textContent = `${score}`;
         timeReadout.textContent = `${elapsedSeconds.toFixed(1)}s`;
         overlayStats.classList.remove("hidden");
-        nextLevelBtn.classList.remove("hidden");
+        if (currentLevel < 5) {
+          nextLevelBtn.classList.remove("hidden");
+          nextLevelBtn.textContent = `Continue to Level ${currentLevel + 1}`;
+        } else {
+          nextLevelBtn.classList.add("hidden");
+        }
         restartBtn.textContent = "Restart Level";
         completeOverlay.classList.remove("hidden");
       }
