@@ -142,11 +142,46 @@ const relayBuoy = {
   anchors: [{ id: "buoy-center", ox: 0, oy: 0 }],
 };
 
+const waypoint1 = {
+  x: 0,
+  y: 0,
+  width: 136,
+  height: 70,
+  dockOffsetX: -78,
+  dockOffsetY: 0,
+  dockRadius: 26,
+  label: "WAYPOINT-01",
+  anchors: [
+    { id: "wp1-dock", ox: -78, oy: 0 },
+    { id: "wp1-top", ox: 0, oy: -35 },
+    { id: "wp1-bottom", ox: 0, oy: 35 },
+  ],
+};
+
+const waypoint2 = {
+  x: 0,
+  y: 0,
+  width: 136,
+  height: 70,
+  dockOffsetX: -78,
+  dockOffsetY: 0,
+  dockRadius: 26,
+  label: "WAYPOINT-02",
+  anchors: [
+    { id: "wp2-dock", ox: -78, oy: 0 },
+    { id: "wp2-top", ox: 0, oy: -35 },
+    { id: "wp2-bottom", ox: 0, oy: 35 },
+  ],
+};
+
+const routeShips = [originCraft, waypoint1, waypoint2, targetCraft];
+let currentGoalIndex = 1;
+
 let activeAnchor = { craft: originCraft, anchor: originCraft.anchors[0] };
 
 function getAllAnchors() {
   const list = [];
-  for (const craft of [originCraft, relayBuoy, targetCraft]) {
+  for (const craft of [...routeShips, relayBuoy]) {
     for (const anchor of craft.anchors) {
       const wx = craft.x + anchor.ox;
       const wy = craft.y + anchor.oy;
@@ -209,6 +244,7 @@ function resetLevel() {
   astronaut.angle = 0;
   astronaut.docked = false;
   astronaut.lost = false;
+  currentGoalIndex = 1;
   activeAnchor = { craft: originCraft, anchor: originCraft.anchors[0] };
   levelStartTime = performance.now();
   overlayStats.classList.add("hidden");
@@ -264,10 +300,16 @@ function layoutScene() {
   originCraft.x = 180;
   originCraft.y = height * 0.56;
 
-  relayBuoy.x = 730;
-  relayBuoy.y = height * 0.5;
+  waypoint1.x = 580;
+  waypoint1.y = height * 0.36;
 
-  targetCraft.x = 1280;
+  relayBuoy.x = 840;
+  relayBuoy.y = height * 0.52;
+
+  waypoint2.x = 1100;
+  waypoint2.y = height * 0.64;
+
+  targetCraft.x = 1480;
   targetCraft.baseY = height * 0.44;
   targetCraft.y = targetCraft.baseY;
 
@@ -425,31 +467,38 @@ function update(dt, time) {
     }
   }
 
-  // Check distance to target docking area
-  const targetDock = getDockWorldPos(targetCraft);
+  // Check distance to current goal ship's docking area
+  const currentGoalShip = routeShips[currentGoalIndex];
+  const targetDock = getDockWorldPos(currentGoalShip);
   const dist = Math.hypot(targetDock.x - astronaut.x, targetDock.y - astronaut.y);
   const impactSpeed = Math.hypot(astronaut.vx, astronaut.vy);
-  distanceReadout.textContent = `${Math.max(0, Math.round(dist - targetCraft.dockRadius))} m`;
+  distanceReadout.textContent = `${Math.max(0, Math.round(dist - currentGoalShip.dockRadius))} m (${currentGoalShip.label})`;
 
-  if (dist <= targetCraft.dockRadius + 6) {
+  if (dist <= currentGoalShip.dockRadius + 6) {
     if (impactSpeed <= 120) {
-      const elapsedSeconds = (performance.now() - levelStartTime) / 1000;
-      const score = Math.max(100, Math.round(2000 - elapsedSeconds * 35));
-      astronaut.docked = true;
-      astronaut.vx = 0;
-      astronaut.vy = 0;
-      dockStatusEl.textContent = "DOCKED";
-      dockStatusEl.className = "status-docked";
-      promptBanner.textContent = "Controlled docking complete!";
-      overlayTitle.textContent = "LEVEL COMPLETE";
-      overlayTitle.style.color = "#4ade80";
-      overlayMessage.textContent = "Controlled docking at RELAY-04";
-      scoreReadout.textContent = `${score}`;
-      timeReadout.textContent = `${elapsedSeconds.toFixed(1)}s`;
-      overlayStats.classList.remove("hidden");
-      nextLevelBtn.classList.remove("hidden");
-      restartBtn.textContent = "Restart Level";
-      completeOverlay.classList.remove("hidden");
+      if (currentGoalIndex < routeShips.length - 1) {
+        currentGoalIndex++;
+        const nextShip = routeShips[currentGoalIndex];
+        promptBanner.textContent = `Waypoint cleared! Next target: ${nextShip.label}`;
+      } else {
+        const elapsedSeconds = (performance.now() - levelStartTime) / 1000;
+        const score = Math.max(100, Math.round(2500 - elapsedSeconds * 35));
+        astronaut.docked = true;
+        astronaut.vx = 0;
+        astronaut.vy = 0;
+        dockStatusEl.textContent = "DOCKED";
+        dockStatusEl.className = "status-docked";
+        promptBanner.textContent = "Controlled docking complete!";
+        overlayTitle.textContent = "LEVEL COMPLETE";
+        overlayTitle.style.color = "#4ade80";
+        overlayMessage.textContent = "All ships cleared — Docked at RELAY-04";
+        scoreReadout.textContent = `${score}`;
+        timeReadout.textContent = `${elapsedSeconds.toFixed(1)}s`;
+        overlayStats.classList.remove("hidden");
+        nextLevelBtn.classList.remove("hidden");
+        restartBtn.textContent = "Restart Level";
+        completeOverlay.classList.remove("hidden");
+      }
     } else {
       triggerLoss("Docked too fast! Slow down before entering the docking zone.");
     }
@@ -514,18 +563,17 @@ function drawStarfield(time) {
 }
 
 function drawStartingRoute(time) {
-  const start = getDockWorldPos(originCraft);
-  const end = getDockWorldPos(targetCraft);
-
   ctx.save();
   ctx.strokeStyle = "rgba(94, 234, 212, 0.28)";
   ctx.lineWidth = 2;
   ctx.setLineDash([8, 10]);
   ctx.lineDashOffset = -time * 24;
   ctx.beginPath();
-  ctx.moveTo(start.x, start.y);
-  ctx.lineTo(relayBuoy.x, relayBuoy.y);
-  ctx.lineTo(end.x, end.y);
+  for (let i = 0; i < routeShips.length; i++) {
+    const pos = getDockWorldPos(routeShips[i]);
+    if (i === 0) ctx.moveTo(pos.x, pos.y);
+    else ctx.lineTo(pos.x, pos.y);
+  }
   ctx.stroke();
   ctx.restore();
 }
@@ -583,7 +631,7 @@ function drawRelayBuoy() {
 }
 
 function drawGoalIndicator() {
-  const targetDock = getDockWorldPos(targetCraft);
+  const targetDock = getDockWorldPos(routeShips[currentGoalIndex]);
   const screenX = targetDock.x - camera.x;
   const screenY = targetDock.y - camera.y;
   if (screenX >= 40 && screenX <= width - 40 && screenY >= 40 && screenY <= height - 40) {
@@ -832,9 +880,10 @@ function loop(now) {
   drawStartingRoute(time);
   drawTargetPath();
   drawHazards(time);
-  drawSpacecraft(originCraft, false, time);
+  for (let i = 0; i < routeShips.length; i++) {
+    drawSpacecraft(routeShips[i], i === currentGoalIndex, time);
+  }
   drawRelayBuoy();
-  drawSpacecraft(targetCraft, true, time);
   drawAnchors(time);
   drawTether();
   drawAimReticle();
