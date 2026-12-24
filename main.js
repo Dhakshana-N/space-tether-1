@@ -618,6 +618,17 @@ function drawTargetPath() {
 
 function drawHazards(time) {
   for (const h of hazards) {
+    // Draw readable drift trajectory so players can time their crossing
+    ctx.save();
+    ctx.strokeStyle = "rgba(248, 113, 113, 0.22)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 7]);
+    ctx.beginPath();
+    ctx.moveTo(h.x, h.baseY - h.amp);
+    ctx.lineTo(h.x, h.baseY + h.amp);
+    ctx.stroke();
+    ctx.restore();
+
     ctx.save();
     ctx.translate(h.x, h.y);
     ctx.rotate(time * 0.6);
@@ -633,7 +644,7 @@ function drawHazards(time) {
     ctx.fillStyle = "#fca5a5";
     ctx.font = "700 10px Segoe UI, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("HAZARD", 0, h.radius + 14);
+    ctx.fillText("DEBRIS", 0, h.radius + 14);
     ctx.restore();
   }
 }
