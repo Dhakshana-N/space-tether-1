@@ -351,7 +351,8 @@ function layoutScene() {
   relaySouth.y = height * 0.74;
 
   waypoint2.x = 1100;
-  waypoint2.y = height * 0.64;
+  waypoint2.baseY = height * 0.64;
+  waypoint2.y = waypoint2.baseY;
 
   targetCraft.x = 1480;
   targetCraft.baseY = height * 0.44;
@@ -394,7 +395,8 @@ function spawnThrusterParticle(x, y, dirX, dirY) {
 }
 
 function update(dt, time) {
-  // Move destination spacecraft along a smooth, readable vertical patrol path
+  // Move destination and waypoint-02 spacecraft along smooth, readable patrol paths
+  waypoint2.y = waypoint2.baseY + Math.sin(time * 0.7) * 70;
   targetCraft.y = targetCraft.baseY + Math.sin(time * 0.9) * 130;
 
   for (const h of hazards) {
